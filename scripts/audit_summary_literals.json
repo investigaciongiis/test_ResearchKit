@@ -1,0 +1,25 @@
+{
+  "app_metadata": {
+    "Name": "ResearchKit",
+    "Developer": "ResearchKit Community / Research and Care",
+    "Category": "Medical Research / Mobile Health (mHealth) Framework",
+    "Supported platforms": "iOS 17.0+",
+    "Version": "3.4.0",
+    "Last update": "11/02/2026",
+    "Compatible idioms": "iPhone and iPad",
+    "Source": "Open source",
+    "License": "BSD",
+    "Main language": "Objective-C + Swift"
+  },
+  "actors": {
+    "Auditor": "Juan José López Jiménez",
+    "Requirement Engineering team": [
+      "Juan José López Jiménez"
+    ],
+    "Engineering Group (EN)": [
+      "Juan José López Jiménez"
+    ]
+  },
+  "header_text": "i-mSEC-AT Audit Summary — ResearchKit",
+  "cover_page_text": "ResearchKit — v3.4.0"
+}
