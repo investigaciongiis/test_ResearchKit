@@ -32,6 +32,13 @@ jobs:
           echo "container=$container" >> "$GITHUB_OUTPUT"
           echo "scheme=$scheme" >> "$GITHUB_OUTPUT"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
+      - name: Resolve Swift packages before CodeQL tracing
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -${{ steps.ios.outputs.kind }} '${{ steps.ios.outputs.container }}' \
+            -scheme '${{ steps.ios.outputs.scheme }}' \
+            -resolvePackageDependencies
       - name: Initialize CodeQL for Swift
         uses: github/codeql-action/init@v4
         with:
@@ -41,10 +48,11 @@ jobs:
       - name: Build for CodeQL
         shell: bash
         run: |
-          set -o pipefail
+          set -euo pipefail
           xcodebuild -${{ steps.ios.outputs.kind }} '${{ steps.ios.outputs.container }}' -scheme '${{ steps.ios.outputs.scheme }}' \
-            -configuration Debug -sdk iphonesimulator -destination '${{ vars.IOS_DESTINATION || 'generic/platform=iOS Simulator' }}' \
-            CODE_SIGNING_ALLOWED=NO clean build | tee xcode-build.log
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO -showBuildTimingSummary build | tee xcode-build.log
       - name: Run Xcode Static Analyzer
         shell: bash
         run: |
