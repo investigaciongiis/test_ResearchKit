@@ -1,5 +1,5 @@
 ---
-name: mSEC-AT audit pipeline orchestrator
+name: i-mSEC-AT audit pipeline orchestrator
 
 on:
   push:

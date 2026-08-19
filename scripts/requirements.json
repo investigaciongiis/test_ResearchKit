@@ -3,7 +3,17 @@
     "schema": "secm-cat-ios-requirements-v1",
     "generated_at": "2026-08-18",
     "target_platform": "iOS",
-    "requirements_count": 462
+    "requirements_count": 462,
+    "platform": "iOS",
+    "revision": "ios-normalized-2026-08-19",
+    "revision_notes": [
+      "Preserved original PUIDs and source traceability.",
+      "Replaced residual Android implementation details with iOS platform mechanisms.",
+      "Corrected iOS TLS validation requirements to use URLSession/Security framework concepts.",
+      "Corrected secure-storage rationale and validation to use Keychain, Data Protection, CryptoKit/Security and Secure Enclave where appropriate.",
+      "Normalized Android-specific flags that remained in the iOS catalogue."
+    ],
+    "quality_check_android_only_residual_non_source": []
   },
   "requirements_count": 462,
   "requirements": [
@@ -82,10 +92,10 @@
     },
     {
       "PUID": "SECM-CAT-ICU-004",
-      "Requirement description": "The application will validate access to the credentials used in check signatures, with which only a valid app for the organization can be made, and correct API calls corresponding to what is described in mobile app documents.",
+      "Requirement description": "The application must restrict access to shared credentials and cross-application resources to authorized applications from the same organization by using iOS code-signing identity, entitlements, App Groups, Keychain Access Groups, or other appropriate Apple platform mechanisms. External API calls must be limited to the documented purposes of the application.",
       "Source": "Application Verification: For credentials used only by applications developed by the same organization, verify access through check signatures to confirm that the requesting app is authorized [18].\nSRG-APP-000033-MAPP-000012: A mobile app must not call APIs or otherwise invoke resources external to the mobile app unless such activity serves the documented purposes of the mobile app [17].",
       "Priority": "Not described",
-      "Rationale": "This requirement is designed to prevent unauthorized use and ensure proper security by requiring applications to secure specific keys, which can only be used by apps published from the same organization. When the checkSignatures method is used in our app, it prevents random software from making requests to your API. It also helps to maintain that all external API calls are in line with the legitimate mobile application purposes written in your documentation, compared against potential misuse, hence keeping secure personal information.",
+      "Rationale": "This requirement prevents unauthorized applications from accessing shared credentials, resources, or privileged integration points. On iOS, trust between applications must be based on Apple platform mechanisms such as code signing, entitlements, App Groups and Keychain Access Groups rather than Android signature-permission APIs.",
       "Number of Children": "0",
       "Number of Parents": "0",
       "Cycles": "1",
@@ -96,10 +106,11 @@
       "Importance": "100",
       "Current state": "To_be_determined",
       "Verification method": "Demonstration/Analysis",
-      "Validation criteria": "Signature Verification Check:\nCheckSignatures is implemented to verify credentials are between apps in the same org.\nMake sure the application limits API calls or external resource requests to what is explicitly described as being necessary for its functions.",
-      "controles": "The application will validate access to the credentials used in check signatures, with which only a valid app for the organization can be made, and correct API calls corresponding to what is described in mobile app documents.",
+      "Validation criteria": "Cross-Application Access Review:\nInspect the built IPA, provisioning profile and entitlements. Verify that App Groups and Keychain Access Groups are limited to the identifiers required by the application.\nAuthorization Test:\nAttempt access from an application that is not provisioned for the same authorized group and confirm that access is denied.\nExternal Resource Review:\nVerify that API calls and external resource access are limited to documented application functions.",
+      "controles": "The application must restrict shared credentials and cross-application resources using iOS code signing, entitlements, App Groups and Keychain Access Groups, and must limit external API access to documented purposes.",
       "Flags": [
-        "has_permissions_protected_with_signature_level"
+        "has_minimal_entitlements",
+        "has_secure_ios_ipc"
       ],
       "Target platform": "iOS"
     },
@@ -172,7 +183,7 @@
       "Flags": [
         "ios_dynamic_code_loading",
         "has_ssl_cert_pinning_implemented",
-        "has_cert_signed_with_debug_certificate",
+        "has_production_code_signing",
         "has_uses_xml_signatures"
       ],
       "Target platform": "iOS"
@@ -196,17 +207,17 @@
       "Validation criteria": "Data Lifecycle Security Check:\nCheck if the app follows security practices at each step of the data lifecycle such as secure data collection, transient storage, caching, backup, and secure deletion.\nVerified Type-Safe Language Usage:\nVerify as well that these are implemented in type-safe programming languages to mitigate input validation flaws.\nValidation of Secure Development Practices:\nMake sure the development process focuses on secure coding practices, rather than just ticking required checkboxes.\nThere should be at least regular code reviews and some level of vulnerability scanning during development phases.\nEnsure that any vulnerabilities found are patched quickly, which can then be released.\nSecurity Lifecycle Management:\nVerify that CIS Critical Security Control 16 is being followed in order to manage the security lifecycle of the application, so that security vulnerabilities or misconfigurations cannot make their way to production.",
       "controles": "The application shall not contain any mobile code that is uncategorized or lacks a digital signature.",
       "Flags": [
-        "has_cert_signed_with_debug_certificate",
+        "has_production_code_signing",
         "ios_get_task_allow"
       ],
       "Target platform": "iOS"
     },
     {
       "PUID": "SECM-CAT-ISU-005",
-      "Requirement description": "The application must remove all code that seems to accept every SSL/TLS certificate, e.g., org.apache.http.conn.ssl.AllowAllHostnameVerifier, SSLSocketFactory.ALLOW_ALL_HOSTNAME_VERIFIER, post-development cycle for secure certificate validation",
+      "Requirement description": "Production builds must not contain custom TLS trust handling that accepts every certificate, disables hostname or trust evaluation, or otherwise bypasses the iOS trust model.",
       "Source": "Apple Platform Security; Apple Developer Documentation; OWASP MASVS/MASTG.",
       "Priority": "Not described",
-      "Rationale": "This rule is designed to protect SSL/TLS connections through rigorous certificate-checking functions. Code elements like AllowAllHostnameVerifier or ALLOW_ALL_HOSTNAME_VERIFIER can be exploited to bypass security controls in applications using any SSL/TLS certificate. This is very dangerous, especially in production environments where it effectively opens the application to man-in-the-middle (MITM) attacks and other forms of interception. Elimination of such code during the development cycle and using very good SSL/TLS validation is important for ensuring data integrity and confidentiality in transit.",
+      "Rationale": "Bypassing iOS server-trust evaluation can allow untrusted endpoints and man-in-the-middle attacks. Development-only trust exceptions must not be present in production builds.",
       "Number of Children": "0",
       "Number of Parents": "0",
       "Cycles": "1",
@@ -217,8 +228,8 @@
       "Importance": "90",
       "Current state": "To_be_determined",
       "Verification method": "Demonstration/Analysis",
-      "Validation criteria": "Certificate Validation — Code Review:\nEnsure that every newer import of AllowAllHostnameVerifier, SSLSocketFactory. Application level: ALLOW_ALL_HOSTNAME_VERIFIER or relevant code is removed from the application after the development stage.\nSSL/TLS Security Check:\nEnsure the application enforces SSL/TLS certificates in production, allowing neither insecure nor self-signed certificates unless so configured.\nDevelopment Cycle Artifacts – Code Review:\nMake sure the production codebase is not allowing development-specific configurations to keep untrusted certificates.",
-      "controles": "The application must remove all code that seems to accept every SSL/TLS certificate, e.g., org.apache.http.conn.ssl.AllowAllHostnameVerifier, SSLSocketFactory.ALLOW_ALL_HOSTNAME_VERIFIER, post-development cycle for secure certificate validation",
+      "Validation criteria": "TLS Trust Code Review:\nReview URLSession authentication challenge handling, SecTrust evaluation and third-party networking configuration for code that unconditionally accepts server trust or disables hostname/certificate validation.\nProduction Configuration Review:\nVerify that development CAs and trust-bypass logic are absent from production builds.\nDynamic MITM Test:\nPresent an untrusted, expired, hostname-mismatched or otherwise invalid certificate and confirm that the connection is rejected unless an explicitly documented and justified trust configuration applies.",
+      "controles": "Production builds must not bypass iOS TLS server-trust or hostname validation and must reject untrusted certificates.",
       "Flags": [
         "ios_certificate_pinning",
         "ios_ats_arbitrary_loads"
@@ -270,7 +281,7 @@
       "controles": "The application shall be secure from code signing and execution, including a deny-all, permit-by-exception (whitelist) software execution policy that verifies the source and full intent of software prior to allowing it any level of distribution on an iOS and iPadOS.",
       "Flags": [
         "has_cert_signed_with_code_signing_cert",
-        "has_cert_signed_with_debug_certificate",
+        "has_production_code_signing",
         "has_cert_uses_sha1_signature_algorithm",
         "has_permissions_protected_with_signature_level"
       ],
@@ -349,7 +360,7 @@
       "Validation criteria": "Check Certificate Verification:\nConfirm that the application is not installed with the ad-hoc signing certificates you have used for development or testing.\nEnsure that none of the signing certificates used for deployment are development-grade\nDeployment Process Review:\nValidate the deployment process to ensure individual ad-hoc certificates are confined to D&T only.\nClean up ad-hoc certificates or replace them with production-ready certificates before deployment.",
       "controles": "The app should not be deployed using the ad-hoc signed certificates that are used during the development and testing phase. For deployment, only production-ready certificates should be used to ensure security and reliability.",
       "Flags": [
-        "has_cert_signed_with_debug_certificate",
+        "has_production_code_signing",
         "has_cert_validity_long_term",
         "has_cert_uses_sha1_signature_algorithm"
       ],
@@ -434,10 +445,10 @@
     },
     {
       "PUID": "SECM-CAT-ISU-014",
-      "Requirement description": "If a class extending SSLSocketFactory is being used, the checkServerTrusted method of that class must be correctly implemented and must validate the server certificate",
+      "Requirement description": "If the application implements custom server-trust evaluation, it must use iOS Security framework trust evaluation correctly and must reject certificates or host identities that do not satisfy the application's trust policy.",
       "Source": "Apple Platform Security; Apple Developer Documentation; OWASP MASVS/MASTG.",
       "Priority": "Not described",
-      "Rationale": "This prescriptive rule aims to promote the resilience of the application against SSL/TLS-based attacks by mandating a robust cross-verification process for server certificate validation. Improper implementation of the checkServerTrusted method could allow the application to accept untrusted certificates, thus potentially exposing the user to man-in-the-middle (MITM) attacks. Overriding checkServerTrusted correctly in every subclass of SSLSocketFactory used by the application guarantees a correct SSL/TLS handshake, confirming that the server delivered an authentic certificate, and thus securing the interaction.",
+      "Rationale": "Incorrect custom trust evaluation can cause the application to accept untrusted servers and become vulnerable to man-in-the-middle attacks. Custom handling must preserve or strengthen the iOS trust model.",
       "Number of Children": "0",
       "Number of Parents": "0",
       "Cycles": "1",
@@ -448,8 +459,8 @@
       "Importance": "92",
       "Current state": "To_be_determined",
       "Verification method": "Demonstration/Analysis",
-      "Validation criteria": "Review of SSLSocketFactory Implementation\nEnsure that any custom class extending SSLSocketFactory correctly implements checkServerTrusted to check server certs.\nCertificate Verification Examination:\nCheck the untrusted/self-signed certificates, and this should automatically be detected and rejected by the application if not explicitly trusted.\nResistance from MITM: Security Check:\nYou could try to create a man-in-the-middle (MITM) attack to check if the checkServerTrusted method does not let untrusted errors pass.",
-      "controles": "If a class extending SSLSocketFactory is being used, the checkServerTrusted method of that class must be correctly implemented and must validate the server certificate",
+      "Validation criteria": "Custom Trust Evaluation Review:\nInspect URLSessionDelegate authentication challenge handling and any SecTrustEvaluateWithError or equivalent Security framework usage. Confirm that server trust is not accepted unconditionally.\nCertificate Validation Test:\nTest untrusted, expired, revoked where testable, and hostname-mismatched certificates and confirm rejection.\nMITM Resistance Test:\nAttempt an authorized man-in-the-middle interception with an untrusted CA and confirm that the application does not establish the connection unless that CA is explicitly trusted for the test environment.",
+      "controles": "Custom iOS server-trust evaluation must correctly validate certificate trust and endpoint identity.",
       "Flags": [
         "ios_certificate_pinning"
       ],
@@ -460,7 +471,7 @@
       "Requirement description": "OS-provided file encryption APIs and secure key storage should be used to encrypt sensitive data (e.g., passwords, authorization tokens) and keep keys secure on the device.",
       "Source": "Apple Platform Security; Apple Developer Documentation; OWASP MASVS/MASTG.",
       "Priority": "Not described",
-      "Rationale": "This requirement aims to augment the SSL/TLS security of the application by comprehensively checking the server X509 certificates before establishing the SSL/TLS connection. If the checkServerTrusted method is not implemented properly, the application will accept untrusted certificates which may put the users at risk of man-in-the-middle (MITM) attacks. When the application uses an SSLSocketFactory instance, by implementing checkServerTrusted properly in any custom SSLSocketFactory class, the application can enforce a proper SSL/TLS handshake, verify the authenticity of the server's certificate, and enhance secure communication.",
+      "Rationale": "Sensitive data stored on an iOS device must remain protected if application files are copied, backed up, or the device is lost. Secrets and cryptographic keys should use Keychain with an accessibility class appropriate to the use case; files and databases should use iOS Data Protection, and Secure Enclave-backed keys should be used where the threat model and cryptographic operation justify it.",
       "Number of Children": "0",
       "Number of Parents": "0",
       "Cycles": "01",
@@ -471,11 +482,10 @@
       "Importance": "95",
       "Current state": "To_be_determined",
       "Verification method": "Demonstration/Analysis",
-      "Validation criteria": "Performance of an Encryption Implementation Verification:\nEnsure OS-provided file encryption APIs or other trusted encryption sources encrypt all sensitive data stored on the device.\nEncryption is implemented with a secret key linked to the device unlock code and that remote wipe is possible if relevant SoS Toolkit 3.0, SoS Toolkit 4.0, SoS Toolkit 4.1, SoS Toolkit 4.2.\nSecure Key Management Check:\nManage keys in a secure way and prevent storing keys in clear text or means in a non-secure way.\nEnsure encryption keys use secure key-store mechanisms the mobile OS provides.\nReview of Password and Token Storage:\nEnsure that passwords, password equivalents, and authorization tokens are encrypted and stored securely using OS-provided mechanisms.\nPasswords should never be stored in plain text, and long-term session IDs should be properly hashed.\nAdherence to JCA Guidelines:\nEnsure that the application is using Apple CryptoKit and Security framework APIs with algorithms appropriate to the required protection level.",
+      "Validation criteria": "Local Storage Review:\nIdentify sensitive files, databases, cached data, credentials, tokens and cryptographic keys.\nKeychain Verification:\nVerify that credentials and long-lived secrets use Keychain with the strongest accessibility class compatible with the use case and device-only protection where synchronization or migration is not required.\nData Protection Verification:\nVerify that sensitive files and databases use an appropriate iOS Data Protection class and are excluded from backup when recovery from backup is not required.\nCryptographic Key Review:\nVerify use of CryptoKit/Security framework APIs and Secure Enclave-backed keys where appropriate. Confirm that cryptographic keys are not stored in plaintext in application files, preferences or source code.",
       "controles": "OS-provided file encryption APIs and secure key storage should be used to encrypt sensitive data (e.g., passwords, authorization tokens) and keep keys secure on the device.",
       "Flags": [
         "has_uses_encrypted_local_database",
-        "has_uses_encrypted_shared_preferences",
         "has_uses_encrypted_filesystem_storage",
         "has_os_secure_key_storage",
         "has_sensitive_data_encrypted_with_os_keystore",
@@ -5442,7 +5452,7 @@
       "Validation criteria": "Certificate Validation Test:\nTest: Attempt to connect to a server with a valid certificate and verify that the connection is successful.\nExpected result: The application accepts connections only from endpoints with valid certificates signed by a trusted CA.\nSelf-Signed Certificate Rejection Test:\nTest: Attempt to connect to a server using a self-signed certificate.\nExpected result: The connection is rejected, and an appropriate error message is displayed.\nExpired Certificate Test:\nTest: Use an expired certificate to establish a connection with the application.\nExpected result: The application rejects the connection and logs an error indicating certificate expiration.\nRevoked Certificate Test:\nTest: Attempt to connect to a server with a revoked certificate.\nExpected result: The application validates certificate revocation through mechanisms like OCSP or CRL and rejects the connection.\nHostname Mismatch Test:\nTest: Try to connect to a server with a certificate issued to a different hostname.\nExpected result: The application identifies the hostname mismatch and rejects the connection.\nPinned Certificate Test:\nTest: Implement certificate pinning for specific endpoints and attempt to connect with an unpinned certificate.\nExpected result: The application blocks connections to endpoints using certificates that do not match the pinned certificate or key.\nPlatform-Specific Test:\nTest: For iOS, ensure that NSURL methods do not allow self-signed or invalid certificates. For iOS and iPadOS, verify that trust managers validate the full certificate chain.\nExpected result: The application enforces certificate validation consistently across platforms.\nCertificate Source Validation:\nTest: Review the application’s certificate store and ensure that only trusted CA certificates are used.\nExpected result: The application does not allow certificates from untrusted or unauthorized sources.",
       "controles": "The mobile application must only use certificates signed by a trusted Certificate Authority (CA) and ensure strict certificate validation, including checking for self-signed, expired, revoked, or misconfigured certificates. Connections with endpoints offering invalid certificates must not be allowed.",
       "Flags": [
-        "has_cert_signed_with_debug_certificate"
+        "has_production_code_signing"
       ],
       "Target platform": "iOS"
     },
@@ -5536,7 +5546,7 @@
       "Importance": "91",
       "Current state": "To_be_determined",
       "Verification method": "Demonstration/Analysis",
-      "Validation criteria": "Session ID Transmission Test:\nTest: Monitor all network traffic during user authentication and session creation.\nExpected result: Session IDs are transmitted only over secure channels (e.g., HTTPS) and are not visible in plaintext.\nSession ID Storage Test:\nTest: Inspect local storage (e.g., SharedPreferences or keychain) and application memory for session ID storage practices.\nExpected result: Session IDs are stored securely, using encryption or secure OS-level storage mechanisms, and are not stored in plaintext.\nSession Cookie Security Test:\nTest: Verify that the HTTPOnly and Secure flags are set on session cookies.\nExpected result: Session cookies have the HTTPOnly and Secure flags enabled to prevent client-side scripting attacks and transmission over unsecure connections.\nSession ID Exposure Test:\nTest: Attempt to retrieve session IDs through browser caches, logs, or URL parameters.\nExpected result: Session IDs are not exposed in logs, caches, or URLs.\nSession ID Validation Test:\nTest: Test the application’s behavior when a manipulated session ID is submitted.\nExpected result: The application invalidates manipulated session IDs and logs the attempt.\nReplay Attack Simulation Test:\nTest: Attempt to reuse a captured session ID on another device or network.\nExpected result: The application detects and blocks reused session IDs, invalidating the session.\nIdle Timeout Enforcement Test:\nTest: Leave a session idle beyond the timeout period and observe the behavior upon resuming.\nExpected result: The session is invalidated, requiring re-authentication.\nSession Termination Verification Test:\nTest: Log out of the application and monitor whether the session ID is invalidated.\nExpected result: The session ID is destroyed upon logout and cannot be reused.\nSession Integrity Penetration Test:\nTest: Conduct penetration testing to simulate session hijacking attacks.\nExpected result: The application is resilient against session hijacking, and session integrity is maintained.",
+      "Validation criteria": "Session ID Transmission Test:\nTest: Monitor all network traffic during user authentication and session creation.\nExpected result: Session IDs are transmitted only over secure channels (e.g., HTTPS) and are not visible in plaintext.\nSession ID Storage Test:\nTest: Inspect local storage (e.g., UserDefaults or application files or keychain) and application memory for session ID storage practices.\nExpected result: Session IDs are stored securely, using encryption or secure OS-level storage mechanisms, and are not stored in plaintext.\nSession Cookie Security Test:\nTest: Verify that the HTTPOnly and Secure flags are set on session cookies.\nExpected result: Session cookies have the HTTPOnly and Secure flags enabled to prevent client-side scripting attacks and transmission over unsecure connections.\nSession ID Exposure Test:\nTest: Attempt to retrieve session IDs through browser caches, logs, or URL parameters.\nExpected result: Session IDs are not exposed in logs, caches, or URLs.\nSession ID Validation Test:\nTest: Test the application’s behavior when a manipulated session ID is submitted.\nExpected result: The application invalidates manipulated session IDs and logs the attempt.\nReplay Attack Simulation Test:\nTest: Attempt to reuse a captured session ID on another device or network.\nExpected result: The application detects and blocks reused session IDs, invalidating the session.\nIdle Timeout Enforcement Test:\nTest: Leave a session idle beyond the timeout period and observe the behavior upon resuming.\nExpected result: The session is invalidated, requiring re-authentication.\nSession Termination Verification Test:\nTest: Log out of the application and monitor whether the session ID is invalidated.\nExpected result: The session ID is destroyed upon logout and cannot be reused.\nSession Integrity Penetration Test:\nTest: Conduct penetration testing to simulate session hijacking attacks.\nExpected result: The application is resilient against session hijacking, and session integrity is maintained.",
       "controles": "The application must ensure that session IDs are not exposed to unauthorized entities and must implement measures to protect session IDs from interception, manipulation, or unauthorized reus.",
       "Flags": [
         "has_webview_remote_content",
@@ -5785,7 +5795,7 @@
     },
     {
       "PUID": "SECM-CAT-ICO-031",
-      "Requirement description": "The application must leverage platform-specific mechanisms, such as App Transport Security (ATS) in iOS and clear text traffic opt-out in iOS and iPadOS, to enforce additional security requirements for HTTP-based networking requests.",
+      "Requirement description": "The application must enforce App Transport Security (ATS) for HTTP-based networking and permit cleartext or weakened ATS exceptions only when they are narrowly scoped, documented and justified.",
       "Source": "4.3.For sensitive data, to reduce the risk of man-in-middle attacks (like SSL proxy, SSL strip), a secure connection should only be established after verifying the identity of the remote-end-point (server). This can be achieved by ensuring that TLS is only established with end-points having the trusted certificates in the key chain [16].\nGeneral Best Practices: 8. Always require SSL chain verification [3].\nGeneral Best Practices: 9. Only establish a secure connection after verifying the identity of the endpoint server using trusted certificates in the key chain [3].",
       "Priority": "Not defined",
       "Rationale": "Enforcing platform-specific security requirements ensures secure communication by default, reducing risks associated with clear text traffic and misconfigured networking requests, particularly for sensitive data transmissions.",
@@ -5799,8 +5809,8 @@
       "Importance": "88",
       "Current state": "To_be_determined",
       "Verification method": "Demonstration/Analysis",
-      "Validation criteria": "Platform Security Configuration Test:\nTest: Verify that ATS is enabled for iOS applications and clear text traffic is disabled in iOS and iPadOS applications.\nExpected Result: iOS apps enforce ATS, and iOS and iPadOS apps block clear text traffic unless explicitly allowed for specific trusted endpoints.\nTraffic Analysis Test:\nTest: Monitor network traffic to confirm that all HTTP-based requests are encrypted and adhere to platform-specific security configurations.\nExpected Result: All HTTP requests use secure protocols, such as HTTPS, and no clear text traffic is detected.\nCode Review Test:\nTest: Review the application’s networking configuration files (e.g., Info.plist for iOS, NetworkSecurityConfig for iOS and iPadOS).\nExpected Result: Security configurations explicitly enforce secure transport policies, such as ATS and clear text traffic restrictions.\nException Handling Test:\nTest: Attempt to connect to endpoints using clear text traffic or non-compliant configurations.\nExpected Result: The application denies such connections and logs appropriate error messages.\nDynamic Security Testing:\nTest: Use security tools to test compliance with platform-specific networking security standards.\nExpected Result: The application passes all security compliance checks for HTTP-based networking on its platform.",
-      "controles": "The application must leverage platform-specific mechanisms, such as App Transport Security (ATS) in iOS and clear text traffic opt-out in iOS and iPadOS, to enforce additional security requirements for HTTP-based networking requests.",
+      "Validation criteria": "ATS Configuration Review:\nInspect every Info.plist in the application bundle. Confirm that NSAllowsArbitraryLoads and equivalent broad exceptions are disabled unless explicitly justified.\nException Review:\nVerify that any NSExceptionDomains or other ATS exceptions are restricted to the minimum required domains and settings.\nTraffic Analysis:\nMonitor application traffic and confirm that network requests use protected transport except for explicitly documented exceptions.\nNegative Test:\nAttempt cleartext or otherwise non-compliant connections and confirm that ATS blocks them when no approved exception exists.",
+      "controles": "The application must enforce ATS and allow only narrowly scoped, documented and justified transport-security exceptions.",
       "Flags": [
         "ios_ats_arbitrary_loads"
       ],
@@ -5825,7 +5835,7 @@
       "Validation criteria": "Certificate Validation Test:\nTest: Simulate a connection to a server with an invalid or mismatched certificate.\nExpected Result: The application displays a clear warning message to the user, indicating the certificate issue.\nAbort Interaction Test:\nTest: Attempt to proceed after encountering a certificate warning.\nExpected Result: The application allows the user to abort further interactions with the endpoint.\nUI Design Review Test:\nTest: Evaluate the UI for clear and comprehensible certificate warning messages.\nExpected Result: The warning message is user-friendly, detailing the certificate issue and the risks involved.\nCertificate Handling Test:\nTest: Connect to a trusted server with a valid certificate.\nExpected Result: No warnings are displayed, and the connection proceeds seamlessly.\nSecurity Penetration Test:\nTest: Use penetration testing tools to simulate certificate manipulation and observe application behavior.\nExpected Result: The application detects the issue, alerts the user, and offers an option to abort the connection",
       "controles": "The application must alert users through the user interface (UI) if the peer certificate does not match the expected certificate, providing clear warnings and the option to abort further interaction.",
       "Flags": [
-        "has_cert_signed_with_debug_certificate"
+        "has_production_code_signing"
       ],
       "Target platform": "iOS"
     },
@@ -5980,7 +5990,7 @@
       "controles": "The mobile application must clear or overwrite memory blocks used to process sensitive data, such as Personally Identifiable Information (PII), location data, or authentication credentials. Additionally, sensitive personal data must not be retained beyond its required use, and temporary storage must adhere to strict access controls.",
       "Flags": [
         "has_sensitive_data_encrypted_with_os_keystore",
-        "has_uses_encrypted_shared_preferences",
+        "has_sensitive_userdefaults_or_local_preferences_protected",
         "has_uses_encrypted_local_database",
         "has_uses_encrypted_filesystem_storage",
         "has_encrypted_local_caching_of_ephi",
@@ -6508,7 +6518,7 @@
       "controles": "Mobile health applications must disable debugging features and limit logging in production environments to prevent inadvertent exposure of sensitive information. Personally identifiable information (PII) must not be logged, and logging levels must be configurable using debug flags and custom logging classes.",
       "Flags": [
         "ios_get_task_allow",
-        "has_cert_signed_with_debug_certificate"
+        "has_production_code_signing"
       ],
       "Target platform": "iOS"
     },
@@ -6532,7 +6542,7 @@
       "controles": "The application must prevent the unintentional storage or exposure of sensitive data, ensuring that any sensitive data (including keys) is encrypted and stored in a tamper-proof, platform-supported area if required.",
       "Flags": [
         "has_sensitive_data_encrypted_with_os_keystore",
-        "has_uses_encrypted_shared_preferences",
+        "has_sensitive_userdefaults_or_local_preferences_protected",
         "has_uses_encrypted_local_database",
         "ios_file_sharing_enabled",
         "ios_sensitive_backup_exposure",
@@ -6619,7 +6629,7 @@
         "has_org_has_data_classification_policy",
         "has_enforces_data_minimization_on_client",
         "has_supports_patient_consent_workflows",
-        "has_uses_encrypted_shared_preferences",
+        "has_sensitive_userdefaults_or_local_preferences_protected",
         "ios_file_sharing_enabled"
       ],
       "Target platform": "iOS"
@@ -6647,7 +6657,7 @@
         "has_ui_data_masking",
         "has_clears_ui_on_background",
         "has_org_has_data_classification_policy",
-        "has_uses_encrypted_shared_preferences",
+        "has_sensitive_userdefaults_or_local_preferences_protected",
         "has_displays_sensitive_data_unmasked",
         "has_notification_leaks_sensitive_data"
       ],
@@ -6938,7 +6948,7 @@
       "controles": "The mobile health application installation package must be digitally signed using FIPS 186-3 approved methods or equivalent. The app must ensure only signed and provisioned packages are installed, preventing unsigned patches or service packs. Additionally, a cryptographic hash value must be provided for administrator verification before installation.",
       "Flags": [
         "has_cert_signed_with_code_signing_cert",
-        "has_cert_signed_with_debug_certificate",
+        "has_production_code_signing",
         "has_cert_uses_sha1_signature_algorithm"
       ],
       "Target platform": "iOS"
@@ -7108,7 +7118,7 @@
       "controles": "The mobile health application must ensure that the final build does not include source code, unreferenced code, or subroutines that are never invoked during operation. Exceptions are allowed only for software components and libraries from approved third-party products explicitly required for the application’s functionality.",
       "Flags": [
         "ios_get_task_allow",
-        "has_cert_signed_with_debug_certificate",
+        "has_production_code_signing",
         "has_temporary_compiled_data_securely_deleted"
       ],
       "Target platform": "iOS"
@@ -7710,7 +7720,7 @@
       "Flags": [
         "has_protection_against_tampered_executables",
         "ios_get_task_allow",
-        "has_cert_signed_with_debug_certificate"
+        "has_production_code_signing"
       ],
       "Target platform": "iOS"
     },
@@ -7970,7 +7980,7 @@
       "Flags": [
         "has_protection_against_tampered_executables",
         "ios_get_task_allow",
-        "has_cert_signed_with_debug_certificate",
+        "has_production_code_signing",
         "has_requests_only_minimum_permissions"
       ],
       "Target platform": "iOS"
@@ -9869,7 +9879,7 @@
       "Flags": [
         "has_uses_encrypted_filesystem_storage",
         "has_uses_encrypted_local_database",
-        "has_uses_encrypted_shared_preferences",
+        "has_sensitive_userdefaults_or_local_preferences_protected",
         "has_sensitive_data_encrypted_with_os_keystore",
         "has_os_secure_key_storage",
         "has_org_requires_fips_validated_crypto_for_sensitive_data"
@@ -9994,7 +10004,7 @@
       "Flags": [
         "has_sensitive_data_encrypted_with_os_keystore",
         "has_uses_encrypted_local_database",
-        "has_uses_encrypted_shared_preferences",
+        "has_sensitive_userdefaults_or_local_preferences_protected",
         "has_uses_encrypted_filesystem_storage",
         "has_encrypted_local_caching_of_ephi",
         "has_org_has_data_retention_policy_for_pii_phi"
@@ -10419,7 +10429,7 @@
         "ios_certificate_pinning",
         "has_encrypted_local_caching_of_ephi",
         "has_uses_encrypted_local_database",
-        "has_uses_encrypted_shared_preferences",
+        "has_sensitive_userdefaults_or_local_preferences_protected",
         "has_uses_encrypted_filesystem_storage"
       ],
       "Target platform": "iOS"
@@ -10552,7 +10562,7 @@
       "Flags": [
         "has_org_has_data_classification_policy",
         "has_uses_encrypted_filesystem_storage",
-        "has_uses_encrypted_shared_preferences",
+        "has_sensitive_userdefaults_or_local_preferences_protected",
         "has_uses_encrypted_local_database"
       ],
       "Target platform": "iOS"
@@ -10821,7 +10831,7 @@
       "Flags": [
         "has_org_requires_fips_validated_crypto_for_sensitive_data",
         "has_cert_uses_sha1_signature_algorithm",
-        "has_cert_signed_with_debug_certificate"
+        "has_production_code_signing"
       ],
       "Target platform": "iOS"
     },
@@ -10870,7 +10880,7 @@
       "controles": "The application must implement NIST FIPS-validated cryptographic mechanisms for generating digital signatures, cryptographic hashes, and ensuring confidentiality of sensitive data in compliance with federal regulations.",
       "Flags": [
         "has_org_requires_fips_validated_crypto_for_sensitive_data",
-        "has_cert_signed_with_debug_certificate",
+        "has_production_code_signing",
         "has_cert_uses_sha1_signature_algorithm",
         "has_os_secure_key_storage"
       ],
@@ -11052,7 +11062,7 @@
       "controles": "The application must implement Advanced Encryption Standard (AES) for encrypting sensitive data, such as Protected Health Information (PHI). AES encryption must utilize 256-bit keys where supported. If 256-bit AES is unavailable, fallback to 128-bit AES encryption, ensuring compliance with secure cryptographic practices.",
       "Flags": [
         "has_uses_encrypted_local_database",
-        "has_uses_encrypted_shared_preferences",
+        "has_sensitive_userdefaults_or_local_preferences_protected",
         "has_uses_encrypted_filesystem_storage",
         "has_sensitive_data_encrypted_with_os_keystore"
       ],
@@ -11078,7 +11088,7 @@
       "controles": "The application must implement Advanced Encryption Standard (AES) for all sensitive data encryption, prioritizing 256-bit keys for robust security. If 256-bit AES is unavailable, the system must fallback to 128-bit AES encryption to maintain secure data protection.",
       "Flags": [
         "has_sensitive_data_encrypted_with_os_keystore",
-        "has_uses_encrypted_shared_preferences",
+        "has_sensitive_userdefaults_or_local_preferences_protected",
         "has_uses_encrypted_local_database",
         "has_uses_encrypted_filesystem_storage"
       ],
