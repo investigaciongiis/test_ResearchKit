@@ -85,7 +85,11 @@ jobs:
           echo "trivy_version=${trivy_version:-unknown}" >> "$GITHUB_OUTPUT"
 
       - name: Ensure jq
-        run: sudo apt-get update && sudo apt-get install -y jq
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v jq
+          jq --version
 
       - name: Build AI payload (agent_payload.json)
         shell: bash
